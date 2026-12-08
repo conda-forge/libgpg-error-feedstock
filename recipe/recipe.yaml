@@ -32,7 +32,7 @@ requirements:
     - if: osx
       then: gnuconfig
     - gettext-tools
-    - pkg-config
+    - pkgconf
   host:
     - if: osx
       then: libintl-devel
