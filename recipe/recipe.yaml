@@ -13,26 +13,34 @@ source:
   sha256: d83366a8b18ed79fcd8225bf5711bf7091edde40728b6a490b8ad0a7c012efd7
 
 build:
-  number: 0
-  skip: win
+  number: 1
+  # win-64 is built with the MinGW-w64 toolchain, which cannot target win-arm64.
+  skip: target_platform == "win-arm64"
 
 requirements:
   build:
     - if: unix
-      then: gnuconfig
-    - ${{ compiler('c') }}
-    - ${{ stdlib("c") }}
-    - ${{ compiler('cxx') }}
-    - if: unix
       then:
+        - gnuconfig
+        - ${{ compiler('c') }}
+        - ${{ stdlib("c") }}
+        - ${{ compiler('cxx') }}
         - make
         - libtool
         - automake
         - xz-tools
-    - if: osx
-      then: gnuconfig
-    - gettext-tools
-    - pkgconf
+        - gettext-tools
+        - pkgconf
+    - if: win
+      then:
+        - ${{ stdlib('m2w64_c') }}
+        - ${{ compiler('m2w64_c') }}
+        - m2-make
+        - m2-base
+        - m2-diffutils
+        - gendef
+        # msgfmt, used unconditionally by `make install` on Windows
+        - gettext-tools
   host:
     - if: osx
       then: libintl-devel
@@ -43,6 +51,37 @@ tests:
   - script:
       - if: unix
         then: test -f $PREFIX/lib/libgpg-error${SHLIB_EXT}
+  - if: win
+    then:
+      package_contents:
+        include:
+          - gpg-error.h
+          - gpgrt.h
+        files:
+          exists:
+            - Library/bin/libgpg-error-0.dll
+            - Library/bin/gpgrt-config
+            - Library/bin/gpg-error-config
+            - Library/lib/libgpg-error.dll.a
+            - Library/lib/gpg-error.lib
+            - Library/lib/pkgconfig/gpg-error.pc
+            - Library/share/aclocal/gpg-error.m4
+            - Library/share/aclocal/gpgrt.m4
+  - if: win
+    then:
+      files:
+        recipe:
+          - test.c
+      requirements:
+        build:
+          - ${{ compiler('c') }}
+          - ${{ stdlib('c') }}
+      script:
+        - cl test.c /I%LIBRARY_INC% %LIBRARY_LIB%\gpg-error.lib /Fe:test.exe
+        - test.exe
+        # Give Windows time to release the executable before rattler-build removes the test directory.
+        - ping 127.0.0.1 -n 3 > nul
+        - del /F /Q test.exe test.obj
 
 about:
   license: LGPL-2.1-only
